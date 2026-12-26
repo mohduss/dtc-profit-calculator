@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DTC Profit Calculator</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1050px;padding:5vw 20px;background:#f5f6f1;color:#172e2a;font:16px/1.5 system-ui}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}header{border-bottom:1px solid #ced8d1;padding-bottom:18px;font-weight:750;letter-spacing:1px;font-size:13px}header b{background:#183e36;color:#bffa8c;padding:6px 10px;border-radius:7px;margin-right:8px}button{cursor:pointer;border:1px solid #b4c3bb;border-radius:9px;background:white;color:inherit;padding:10px 14px;font-weight:650}button:hover{background:#e5f3dc}h1{font-size:clamp(30px,5vw,48px);letter-spacing:-.05em;margin:32px 0 0;line-height:1.2}p{margin:8px 0 24px;color:#51645d}main,form,.metrics{display:grid;gap:18px;grid-template-columns:1fr 1fr}main{grid-template-columns:1.1fr 1fr;align-items:start}form,section{border-radius:20px;padding:clamp(18px,3vw,30px)}form{background:white;border:1px solid #dfe5df}h2{font-size:19px;margin:0;grid-column:1/-1}label,small,footer,details{font-size:14px}label{font-weight:550;min-width:0}input{display:block;border:1px solid #c9d4cf;border-radius:8px;padding:11px;width:100%;margin-top:6px;background:#fafbf9;color:inherit;font:550 17px system-ui}input:focus{outline:2px solid #388565}section{background:#113b34;color:white;overflow-wrap:anywhere}strong{display:block;font-size:clamp(35px,5vw,54px);letter-spacing:-.04em;color:#c1fd96}.metrics{margin:20px 0;border-block:1px solid #ffffff32;padding:20px 0}.metrics b{display:block;font-size:21px}small{color:#bed6cc}.row{font-size:14px;margin:9px 0}.row b{text-align:right}details{margin:20px 0;padding:16px;background:#e8ede6;border-radius:12px}summary{cursor:pointer;font-weight:650}footer{color:#52665e}#note{grid-column:1/-1;font-size:14px;color:#51645d} @media(max-width:740px){main{grid-template-columns:1fr}form{gap:14px}label{display:flex;flex-direction:column;justify-content:space-between}header{letter-spacing:0}footer{flex-wrap:wrap}}@media print{button{display:none}section,small,strong{color:black!important;background:white}main{grid-template-columns:1fr 1fr}}
+</style>
+<header><span><b>↗</b> DTC / UNIT ECONOMICS</span><button id="reset">Reset example</button></header>
+<h1>DTC Profit Calculator</h1>
+<p>See how much you can spend to win a first order. All amounts in USD.</p>
+<main>
+<form id="inputs" onsubmit="return false">
+<h2>First-order assumptions</h2>
+<label>Revenue / order ($)<input type="number" value="50" min="0.01" step=".01" required></label>
+<label>Product cost / order ($)<input type="number" value="14" min="0" step=".01" required></label>
+<label>Shipping / order ($)<input type="number" value="5" min="0" step=".01" required></label>
+<label>Fulfillment / order ($)<input type="number" value="2" min="0" step=".01" required></label>
+<label>Payment fee (%)<input type="number" value="2.9" min="0" max="100" step=".01" required></label>
+<label>Fixed fee / order ($)<input type="number" value=".30" min="0" step=".01" required></label>
+<h2>Campaign totals</h2>
+<label>New customers<input type="number" value="100" min="1" step="1" required></label>
+<label>Ad spend ($)<input type="number" value="1800" min="0" step=".01" required></label>
+<div id="note"></div>
+</form>
+<section aria-live="polite" id="results"></section>
+</main>
+<details><summary>How the numbers work</summary>
+<p>Use one first order per new customer from the same campaign. Include shipping charged to customers in revenue. Use amounts after discounts and before sales tax. Enter all shipping you pay and exclude any fees already counted elsewhere.</p>
+<ul><li>Contribution before ads = revenue less product, shipping, fulfillment and payment fees.</li><li>Break-even customer acquisition cost (CAC) is the contribution per order before ads. Break-even return on ad spend (ROAS) equals revenue divided by that contribution when positive.</li><li>Ad CAC = ad spend ÷ new customers. ROAS = campaign revenue ÷ ad spend.</li><li>Campaign contribution = contribution before ads × customers − ad spend. Margin divides that result by campaign revenue.</li></ul>
+Excludes overhead, returns, taxes, repeat orders and other acquisition costs. Calculations use unrounded inputs and round only for display. A dash means the ratio is undefined or no positive ad budget breaks even.</details>
+<footer>Runs locally in your browser. No account required.<button onclick="window.print()">Print / Save PDF</button></footer>
+<script>
+const form=document.querySelector('form'), result=document.querySelector('#results'), note=document.querySelector('#note');
+const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+const money=x=>usd.format(Math.abs(x)<.005?0:x);
+function update(){
+ const fields=[...form.querySelectorAll('input')];
+ const bad=fields.find(f=>!f.validity.valid||f.valueAsNumber>1e9);
+ if(bad){note.textContent='Check '+bad.parentNode.textContent+'. Use positive revenue, whole customers, and nonnegative costs. Maximum input is one billion.';result.textContent='Waiting for valid inputs.';return}
+ note.textContent=fields.every(f=>f.value===f.defaultValue)?'Example data · Change any value to recalculate.':'Updated with your inputs.';
+ const [price,cost,ship,pack,rate,fixed,n,ads]=fields.map(f=>f.valueAsNumber);
+ const fee=price*rate/100+fixed, pre=price-cost-ship-pack-fee, sales=n*price, net=n*pre-ads;
+ const metrics=[['After ads / order',money(net/n)],['Contribution margin',(100*net/sales).toFixed(1)+'%'],['Ad CAC',money(ads/n)],['Break-even CAC',pre>=0?money(pre):'—'],['Actual ROAS',ads?(sales/ads).toFixed(2)+'×':'—'],['Break-even ROAS',pre>1e-9?(price/pre).toFixed(2)+'×':'—']];
+ const rows=[['Revenue',sales],['Product costs',-cost*n],['Shipping & fulfillment',-(ship+pack)*n],['Payment fees',-fee*n],['Before ads',pre*n],['Ad spend',-ads]];
+ result.innerHTML='<small>Campaign contribution after ads</small><strong style="color:'+(net<-.00499?'#ffbcae':'#c1fd96')+'">'+money(net)+'</strong>'+(pre<=1e-9?'No room for ad spend at these costs.':'Before overhead, returns and taxes.')+'<div class="metrics">'+metrics.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div>'+rows.map(([k,v])=>'<div class="row">'+k+'<b>'+money(v)+'</b></div>').join('');
+}
+form.addEventListener('input',update);
+document.querySelector('#reset').onclick=()=>{form.reset();update()};
+update();
+</script>
+</html>
